@@ -5,6 +5,7 @@ import { Area, CondominioCompleto, StoreService } from '../../services/store';
 import { ToastService } from '../../services/toast';
 import { brl } from '../../utils/format';
 import { BottomNavSindico } from '../../components/bottom-nav-sindico/bottom-nav-sindico';
+import { TIPOS_AREA, rotuloTipo } from '../../utils/tipos-area';
 
 function formatarReais(centavos: number): string {
   if (centavos <= 0) return '';
@@ -38,11 +39,14 @@ export class SindicoAreas implements OnInit {
   capacidade = '';
   motivo = '';
 
-  // campos com máscara
   taxaCentavos = 0;
   taxaTexto = '';
   duracaoMin: number | null = null;
   duracaoTexto = '';
+
+  tipo = 'EVENTOS'; 
+  tipos = TIPOS_AREA; 
+  rotuloTipo = rotuloTipo;
 
   get textoDuracao(): string {
     const d = this.duracaoMin ?? 0;
@@ -64,6 +68,7 @@ export class SindicoAreas implements OnInit {
     if (this.cond) this.areas.set(await this.store.getAreas(this.cond.id));
   }
 
+  
 
   onTaxa(e: Event) {
     const el = e.target as HTMLInputElement;
@@ -90,6 +95,7 @@ export class SindicoAreas implements OnInit {
     this.taxaTexto = '';
     this.duracaoMin = null;
     this.duracaoTexto = '';
+    this.tipo = 'EVENTOS';
   }
 
   editar(a: Area) {
@@ -102,6 +108,7 @@ export class SindicoAreas implements OnInit {
     this.taxaTexto = formatarReais(this.taxaCentavos);
     this.duracaoMin = a.duracao_min;
     this.duracaoTexto = a.duracao_min ? String(a.duracao_min) : '';
+    this.tipo = a.tipo;
     document.getElementById('nome')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
@@ -126,6 +133,7 @@ export class SindicoAreas implements OnInit {
       capacidade: this.capacidade.trim(),
       taxa: this.taxaCentavos / 100,
       duracao_min: this.duracaoMin,
+      tipo: this.tipo,
     };
 
     this.salvando.set(true);

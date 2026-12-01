@@ -1,53 +1,102 @@
 <div class="screen">
-  <div class="topbar">
-    <a class="back-btn" routerLink="/sindico/inicio">
-      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+  <div class="topbar nao-imprimir">
+    <a class="back-btn" routerLink="/sindico/inicio" aria-label="Voltar">
+      <app-icone nome="seta-esq" [tamanho]="17" />
     </a>
     <h1>Dashboard</h1>
+    <button type="button" class="topbar-sub btn-sm btn-ghost btn"
+            style="width:auto;display:inline-flex;align-items:center;gap:6px;"
+            [disabled]="!dados() || exportando()" (click)="sheet.set(true)">
+      <app-icone nome="download" [tamanho]="15" /> Exportar
+    </button>
   </div>
 
-  <div class="stat-grid">
-    <div class="stat-card accent"><div class="num">{{ pendentes() }}</div><div class="lbl">Solicitações pendentes</div></div>
-    <div class="stat-card"><div class="num">{{ moradores() }}</div><div class="lbl">Moradores cadastrados</div></div>
-    <div class="stat-card"><div class="num">{{ reservasMes() }}</div><div class="lbl">Reservas este mês</div></div>
-    <div class="stat-card"><div class="num">{{ resolvidas() }}</div><div class="lbl">Resolvidas no total</div></div>
-  </div>
-
-  <div class="section-title">Solicitações por status</div>
-  <div class="detail-card">
-    @for (b of porStatus(); track b.rotulo) {
-      <div class="bar-row">
-        <span class="bar-label">{{ b.rotulo }}</span>
-        <div class="bar-track"><div class="bar-fill" [style.width.%]="b.pct"></div></div>
-        <span class="bar-val">{{ b.valor }}</span>
-      </div>
+  <div class="chip-row wrap nao-imprimir" style="margin-bottom:16px;">
+    @for (o of opcoes; track o.dias) {
+      <div class="chip" [class.active]="dias() === o.dias" (click)="trocar(o.dias)">{{ o.rotulo }}</div>
     }
   </div>
 
-  <div class="section-title">Solicitações por categoria</div>
-  <div class="detail-card">
-    @for (b of porCategoria(); track b.rotulo) {
-      <div class="bar-row">
-        <span class="bar-label">{{ b.rotulo }}</span>
-        <div class="bar-track"><div class="bar-fill" [style.width.%]="b.pct"></div></div>
-        <span class="bar-val">{{ b.valor }}</span>
-      </div>
-    } @empty {
-      <p class="meta">Sem dados ainda.</p>
-    }
-  </div>
+  @if (erro()) {
+    <div class="empty-state">
+      <h3>Não foi possível carregar o dashboard</h3>
+      <button class="btn btn-ghost btn-sm" type="button" style="width:auto;margin-top:12px;" (click)="carregar()">Tentar de novo</button>
+    </div>
+  } @else {
+    @if (dados(); as d) {
+      <div [style.opacity]="carregando() ? 0.5 : 1">
 
-  <div class="section-title">Reservas por área</div>
-  <div class="detail-card">
-    @for (b of porArea(); track b.rotulo) {
-      <div class="bar-row">
-        <span class="bar-label">{{ b.rotulo }}</span>
-        <div class="bar-track"><div class="bar-fill" [style.width.%]="b.pct"></div></div>
-        <span class="bar-val">{{ b.valor }}</span>
+        <div class="so-impressao">
+          <h1 style="font-size:20px;margin-bottom:4px;">Relatório de gestão · {{ condNome() }}</h1>
+          <p class="meta">Período: {{ rotuloPeriodo(d) }} · Gerado em {{ geradoEm() }}</p>
+        </div>
+
+        <div class="stat-grid">
+          <div class="stat-card accent"><div class="num">{{ d.kpis.abertas }}</div><div class="lbl">Em aberto agora</div></div>
+          <div class="stat-card"><div class="num">{{ d.kpis.recebidas }}</div><div class="lbl">Recebidas no período</div></div>
+          <div class="stat-card"><div class="num">{{ d.kpis.resolvidas }}</div><div class="lbl">Resolvidas no período</div></div>
+          <div class="stat-card"><div class="num">{{ duracao(d.kpis.tempo_medio_horas) }}</div><div class="lbl">Tempo médio de resolução</div></div>
+          <div class="stat-card"><div class="num">{{ d.kpis.reservas }}</div><div class="lbl">Reservas no período</div></div>
+          <div class="stat-card"><div class="num">{{ brl(d.kpis.receita) }}</div><div class="lbl">Taxas das reservas</div></div>
+        </div>
+
+        <p class="meta" style="margin:-4px 0 20px;">
+          {{ d.kpis.pendentes }} pendentes · {{ d.kpis.recusadas }} recusadas · {{ d.kpis.canceladas }} reservas canceladas ·
+          {{ d.kpis.reservas_proximas }} próximas reservas · {{ d.kpis.moradores }} moradores ativos
+        </p>
+
+        <div class="section-title">Solicitações recebidas e resolvidas</div>
+        <div class="detail-card">
+          <app-linha [pontos]="d.serie" [granularidade]="d.periodo.granularidade" />
+        </div>
+
+        <div class="section-title">Status das solicitações</div>
+        <div class="detail-card">
+          <app-rosca [dados]="d.por_status" [cores]="coresStatus" />
+        </div>
+
+        <div class="section-title">Solicitações por categoria</div>
+        <div class="detail-card">
+          <app-barras [dados]="d.por_categoria" />
+        </div>
+
+        <div class="section-title">Solicitações por prioridade</div>
+        <div class="detail-card">
+          <app-barras [dados]="d.por_prioridade" [cores]="coresPrioridade" />
+        </div>
+
+        <div class="section-title">Reservas por área</div>
+        <div class="detail-card">
+          <app-barras [dados]="d.reservas_area" />
+        </div>
+
+        <div class="section-title">Reservas por dia da semana</div>
+        <div class="detail-card">
+          <app-barras [dados]="d.reservas_semana" />
+        </div>
       </div>
-    } @empty {
-      <p class="meta">Sem dados ainda.</p>
+    } @else {
+      <p class="meta">Carregando...</p>
     }
-  </div>
+  }
 </div>
-<app-bottom-nav-sindico active="dashboard"/>
+
+@if (sheet()) {
+  <div class="sheet-fundo" (click)="sheet.set(false)"></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="Exportar">
+    <div class="sheet-barra"></div>
+    <p style="font-size:15px;font-weight:700;margin-bottom:6px;">Exportar</p>
+    <button type="button" class="sheet-item" (click)="imprimir()">
+      <span class="sheet-ico"><app-icone nome="download" [tamanho]="20" /></span> Relatório em PDF
+    </button>
+    <button type="button" class="sheet-item" (click)="exportarSolicitacoes()">
+      <span class="sheet-ico"><app-icone nome="download" [tamanho]="20" /></span> Solicitações (planilha CSV)
+    </button>
+    <button type="button" class="sheet-item" (click)="exportarReservas()">
+      <span class="sheet-ico"><app-icone nome="download" [tamanho]="20" /></span> Reservas (planilha CSV)
+    </button>
+    <button type="button" class="sheet-item" (click)="sheet.set(false)">Cancelar</button>
+  </div>
+}
+
+<app-bottom-nav-sindico active="dashboard" />

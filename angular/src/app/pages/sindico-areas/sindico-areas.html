@@ -16,6 +16,18 @@
       </div>
     </div>
 
+        <div class="field">
+      <label for="tipo">Categoria</label>
+      <div class="input-wrap">
+        <select id="tipo" name="tipo" [(ngModel)]="tipo">
+          @for (t of tipos; track t.valor) {
+            <option [value]="t.valor">{{ t.rotulo }}</option>
+          }
+        </select>
+        <svg class="select-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
+
     <div class="field">
       <label for="capacidade">Capacidade</label>
       <div class="input-wrap">
@@ -63,7 +75,7 @@
           </span>
         </div>
         <h3>{{ a.nome }}</h3>
-        <p class="meta">{{ a.capacidade }} · {{ a.taxa > 0 ? brl(a.taxa) : 'Sem taxa' }}@if (a.duracao_min) { · {{ a.duracao_min }} min por reserva }</p>
+        <p class="meta">{{ rotuloTipo(a.tipo) }} · {{ a.capacidade }} · · {{ a.taxa > 0 ? brl(a.taxa) : 'Sem taxa' }}@if (a.duracao_min) { · {{ a.duracao_min }} min por reserva }</p>
         @if (!a.disponivel && a.motivo_indisponibilidade) {
           <p class="meta" style="margin-top:4px;">Motivo: {{ a.motivo_indisponibilidade }}</p>
         }

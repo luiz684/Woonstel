@@ -54,14 +54,41 @@ export class SindicoSolicitacaoDetalhe implements OnInit {
   }
 
   private async carregar() {
-    const id = this.route.snapshot.paramMap.get('id') ?? '';
-    const sol = await this.store.getSolicitacao(id);
-    this.s.set(sol);
-    if (sol) {
-      this.recusadasDoMorador.set(await this.store.contarRecusadasDoMorador(sol.morador_id));
+  this.carregado.set(false);
+
+  try {
+    const id = this.route.snapshot.paramMap.get('id');
+
+    if (!id) {
+      this.toast.show('ID da solicitação não encontrado.');
+      this.router.navigate(['/sindico/solicitacoes']);
+      return;
     }
-        if (sol) this.anexos.set(await this.store.getAnexosComUrl(sol));
+
+    const sol = await this.store.getSolicitacao(id);
+
+    this.s.set(sol);
+
+    if (!sol) {
+      this.toast.show('Solicitação não encontrada.');
+      return;
+    }
+
+    this.recusadasDoMorador.set(
+      await this.store.contarRecusadasDoMorador(sol.morador_id)
+    );
+
+    this.anexos.set(
+      await this.store.getAnexosComUrl(sol)
+    );
+
+  } catch (error) {
+    console.error('Erro ao carregar solicitação:', error);
+    this.toast.show('Erro ao carregar os dados da solicitação.');
+  } finally {
+    this.carregado.set(true);
   }
+}
 
   async mudarStatus(novo: 'Em andamento' | 'Resolvida') {
     const sol = this.s();

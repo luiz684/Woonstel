@@ -1,0 +1,9 @@
+.rosca { display: flex; align-items: center; gap: 18px; }
+svg { width: 124px; height: 124px; flex-shrink: 0; }
+.trilho { stroke: var(--gray-bg); }
+.total { font-size: 20px; font-weight: 700; fill: var(--text); dominant-baseline: central; }
+.legenda { list-style: none; margin: 0; padding: 0; flex: 1; }
+.legenda li { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 4px 0; color: var(--text); }
+.ponto { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.val { margin-left: auto; font-weight: 700; }
+.pct { font-weight: 400; color: var(--text-muted); }

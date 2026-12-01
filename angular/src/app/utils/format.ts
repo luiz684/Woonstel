@@ -130,3 +130,10 @@ export const MOTIVOS_RECUSA = [
   'Problema já resolvido ou em andamento',
   'Outro',
 ];
+
+export function formatarDuracao(horas: number | null): string {
+  if (horas === null || horas === undefined) return '—';
+  if (horas < 1) return Math.max(1, Math.round(horas * 60)) + ' min';
+  if (horas < 48) return horas.toFixed(1).replace('.', ',') + ' h';
+  return (horas / 24).toFixed(1).replace('.', ',') + ' dias';
+}

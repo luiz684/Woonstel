@@ -17,16 +17,29 @@
     </div>
   }
 
-  @if (reservaAtiva(); as r) {
+    @if (areas().length > 0) {
+    <div class="field">
+      <label>Categoria</label>
+      <div class="chip-row wrap">
+        @for (t of tipos; track t.valor) {
+          <div class="chip" [class.active]="tipoSel() === t.valor" (click)="escolherTipo(t.valor)">
+            {{ t.rotulo }}@if (ativaNoTipo(t.valor)) { · Possui reserva }
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  @if (reservaDoTipo(); as r) {
     <div class="banner banner-amber">
       <div>
         <strong>Você já tem uma reserva</strong>
         <span>{{ r.area_nome }} · {{ formatarData(r.data) }} · {{ r.horario_inicio.slice(0, 5) }} às {{ r.horario_fim.slice(0, 5) }}</span>
-        <span>Você poderá reservar de novo depois que o horário dela terminar.</span>
+        <span> · Você poderá reservar de novo depois que o horário dela terminar.</span>
       </div>
     </div>
     <a class="btn btn-primary" routerLink="/morador/reservas" style="display:flex;">Ver minhas reservas</a>
-  } @else if (areas().length === 0) {
+  } @else if (areasDoTipo().length === 0) {
     <div class="role-note">Nenhuma área disponível para reserva no momento.</div>
   } @else {
     @if (area; as a) {
@@ -47,7 +60,7 @@
         <label for="area">Área Selecionada</label>
         <div class="input-wrap">
           <select id="area" name="areaId" [ngModel]="areaId" (ngModelChange)="aoMudarArea($event)">
-            @for (x of areas(); track x.id) {
+            @for (x of areasDoTipo(); track x.id) {
               <option [value]="x.id">{{ x.nome }}</option>
             }
           </select>
@@ -58,7 +71,15 @@
       <div class="field">
         <label for="data">Data da Reserva</label>
         <div class="input-wrap">
-          <input type="date" id="data" name="data" [ngModel]="data" (ngModelChange)="aoMudarData($event)" [min]="hoje" [max]="maxData">
+          <input
+            type="text"
+            id="data"
+            name="data"
+            placeholder="DD/MM/AAAA"
+            maxlength="10"
+            [ngModel]="dataExibida"
+            (ngModelChange)="aoDigitarData($event)"
+            autocomplete="off">
         </div>
       </div>
 
@@ -83,13 +104,27 @@
           <div class="field" style="flex:1;">
             <label for="inicio">Início</label>
             <div class="input-wrap">
-              <input type="time" id="inicio" name="inicio" [(ngModel)]="inicio" min="08:00" max="23:00">
+              <input
+                type="text"
+                id="inicio"
+                name="inicio"
+                placeholder="HH:mm"
+                maxlength="5"
+                [(ngModel)]="inicio"
+                (ngModelChange)="formatarHorario('inicio', $event)">
             </div>
           </div>
           <div class="field" style="flex:1;">
             <label for="fim">Fim</label>
             <div class="input-wrap">
-              <input type="time" id="fim" name="fim" [(ngModel)]="fim" min="08:00" max="23:00">
+              <input
+                type="text"
+                id="fim"
+                name="fim"
+                placeholder="HH:mm"
+                maxlength="5"
+                [(ngModel)]="fim"
+                (ngModelChange)="formatarHorario('fim', $event)">
             </div>
           </div>
         </div>

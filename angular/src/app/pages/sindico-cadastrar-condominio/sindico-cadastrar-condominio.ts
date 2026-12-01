@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CondominioCompleto, Profile, StoreService } from '../../services/store';
 import { ToastService } from '../../services/toast';
+import { CONTATO_EQUIPE } from '../../utils/pedido-sindico';
 
 @Component({
   selector: 'app-sindico-cadastrar-condominio',
@@ -19,8 +20,11 @@ export class SindicoCadastrarCondominio implements OnInit {
   private perfil: Profile | null = null;
   private existente: CondominioCompleto | null = null;
 
+  contato = CONTATO_EQUIPE;
   onboarding = this.route.snapshot.queryParamMap.get('onboarding') === '1';
-  editando = signal(false);
+  nomeTravado = signal(false);
+  enderecoTravado = signal(false);
+  completando = signal(false);
   salvando = signal(false);
 
   nome = '';
@@ -33,19 +37,30 @@ export class SindicoCadastrarCondominio implements OnInit {
     if (!this.perfil) { this.router.navigate(['/']); return; }
 
     this.existente = await this.store.getCondominioDoSindico(this.perfil.id);
-    if (this.existente && !this.onboarding) {
-      this.nome = this.existente.nome;
-      this.endereco = this.existente.endereco ?? '';
-      this.unidades = this.existente.unidades;
-      this.blocos = this.existente.blocos;
-      this.editando.set(true);
+    const c = this.existente;
+    if (c) {
+      this.nome = c.nome;
+      this.endereco = c.endereco ?? '';
+      this.unidades = c.unidades;
+      this.blocos = c.blocos;
+      this.nomeTravado.set(true);
+      this.enderecoTravado.set(!!c.endereco);
+      this.completando.set(!c.unidades || !c.blocos);
     }
   }
 
   async salvar() {
     if (!this.perfil) return;
-    if (!this.nome.trim() || !this.endereco.trim() || !this.unidades || !this.blocos) {
-      this.toast.show('Preencha todos os campos.');
+    if (!this.nome.trim() || !this.endereco.trim()) {
+      this.toast.show('Informe o nome e o endereço do condomínio.');
+      return;
+    }
+    if (!this.unidades || this.unidades < 1) {
+      this.toast.show('Informe o número de unidades.');
+      return;
+    }
+    if (!this.blocos || this.blocos < 1) {
+      this.toast.show('Informe o número de blocos ou torres.');
       return;
     }
 

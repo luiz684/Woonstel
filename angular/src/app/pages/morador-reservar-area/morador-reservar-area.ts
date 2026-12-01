@@ -1,10 +1,11 @@
-import { Component, inject, OnInit, signal } from '@angular/core';
+import { Component, inject, OnInit, signal, computed } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { ToastService } from '../../services/toast';
 import { Area, Profile, ReservaAtiva, StoreService } from '../../services/store';
 import { brl, formatDateOnlyBR } from '../../utils/format';
 import { BottomNavMorador } from '../../components/bottom-nav-morador/bottom-nav-morador';
+import { TIPOS_AREA, rotuloTipo } from '../../utils/tipos-area';
 
 interface Faixa { inicio: string; fim: string; }
 interface Slot extends Faixa { indisponivel: boolean; }
@@ -46,7 +47,12 @@ export class MoradorReservarArea implements OnInit {
   salvando = signal(false);
   brl = brl;
   formatarData = formatDateOnlyBR;
-  reservaAtiva = signal<ReservaAtiva | null>(null);
+  tipos = TIPOS_AREA;
+  rotuloTipo = rotuloTipo;
+  tipoSel = signal('');
+  ativas = signal<ReservaAtiva[]>([]);
+  areasDoTipo = computed(() => this.areas().filter(a => a.tipo === this.tipoSel()));
+  reservaDoTipo = computed(() => this.ativas().find(r => r.area_tipo === this.tipoSel()) ?? null);
 
   areaId = '';
   data = '';
@@ -54,6 +60,18 @@ export class MoradorReservarArea implements OnInit {
   fim = '';
   slotInicio = '';
   aceite = false;
+  dataExibida = '';
+
+  ativaNoTipo(tipo: string): boolean {
+    return this.ativas().some(r => r.area_tipo === tipo);
+  }
+
+  escolherTipo(tipo: string) {
+    this.tipoSel.set(tipo);
+    this.areaId = this.areasDoTipo()[0]?.id ?? '';
+    this.limparHorario();
+    void this.carregarOcupados();
+  }
 
   hoje = dataLocal(new Date());
   maxData = dataLocal(new Date(Date.now() + 365 * 24 * 60 * 60 * 1000));
@@ -94,6 +112,22 @@ export class MoradorReservarArea implements OnInit {
     return lista;
   }
 
+  formatarHorario(campo: 'inicio' | 'fim', valor: string) {
+  const numeros = valor.replace(/\D/g, '').slice(0, 4);
+
+  let horario = numeros;
+
+  if (numeros.length > 2) {
+    horario = numeros.slice(0, 2) + ':' + numeros.slice(2);
+  }
+
+  if (campo === 'inicio') {
+    this.inicio = horario;
+  } else {
+    this.fim = horario;
+  }
+}   
+
   get horariosDoDia(): string {
     return this.ocupados().map(o => `${o.inicio} às ${o.fim}`).join(', ');
   }
@@ -104,8 +138,10 @@ export class MoradorReservarArea implements OnInit {
     const lista = await this.store.getAreas(this.perfil.condominio_id);
     this.areas.set(lista.filter(a => a.disponivel));
     this.indisponiveis.set(lista.filter(a => !a.disponivel));
-    this.areaId = this.areas()[0]?.id ?? '';
-    this.reservaAtiva.set(await this.store.getReservaAtiva(this.perfil.id));
+    this.ativas.set(await this.store.getReservasAtivas(this.perfil.id));
+    const comAreas = this.tipos.filter(t => this.areas().some(a => a.tipo === t.valor));
+    const livre = comAreas.find(t => !this.ativaNoTipo(t.valor));
+    this.escolherTipo((livre ?? comAreas[0] ?? this.tipos[0]).valor);
   }
 
   private dataValida(): boolean {
@@ -122,10 +158,57 @@ export class MoradorReservarArea implements OnInit {
     if (!this.areaId || !this.dataValida()) { this.ocupados.set([]); return; }
     this.ocupados.set(await this.store.getHorariosOcupados(this.areaId, this.data));
 
-    // se o horário escolhido acabou de ficar indisponível, limpa a escolha
     const escolhido = this.slots.find(s => s.inicio === this.slotInicio);
     if (escolhido?.indisponivel) this.limparHorario();
   }
+
+  aoDigitarData(valor: string) {
+  const numeros = valor.replace(/\D/g, '').slice(0, 8);
+
+  let formatada = numeros;
+
+  if (numeros.length > 2) {
+    formatada = numeros.slice(0, 2) + '/' + numeros.slice(2);
+  }
+
+  if (numeros.length > 4) {
+    formatada = numeros.slice(0, 2) + '/' +
+      numeros.slice(2, 4) + '/' +
+      numeros.slice(4);
+  }
+
+  this.dataExibida = formatada;
+
+  if (numeros.length === 8) {
+    const dia = numeros.slice(0, 2);
+    const mes = numeros.slice(2, 4);
+    const ano = numeros.slice(4, 8);
+
+    const dataISO = `${ano}-${mes}-${dia}`;
+
+    const teste = new Date(
+      Number(ano),
+      Number(mes) - 1,
+      Number(dia)
+    );
+
+    if (
+      teste.getFullYear() === Number(ano) &&
+      teste.getMonth() === Number(mes) - 1 &&
+      teste.getDate() === Number(dia)
+    ) {
+      this.aoMudarData(dataISO);
+    } else {
+      this.data = '';
+      this.limparHorario();
+      this.ocupados.set([]);
+    }
+  } else {
+    this.data = '';
+    this.limparHorario();
+    this.ocupados.set([]);
+  }
+}
 
   aoMudarArea(id: string) {
     this.areaId = id;
@@ -134,10 +217,18 @@ export class MoradorReservarArea implements OnInit {
   }
 
   aoMudarData(d: string) {
-    this.data = d;
-    this.limparHorario();
-    void this.carregarOcupados();
+  this.data = d;
+
+  if (d) {
+    const [ano, mes, dia] = d.split('-');
+    this.dataExibida = `${dia}/${mes}/${ano}`;
+  } else {
+    this.dataExibida = '';
   }
+
+  this.limparHorario();
+  void this.carregarOcupados();
+}
 
   escolherSlot(s: Slot) {
     if (s.indisponivel) return;
@@ -148,7 +239,10 @@ export class MoradorReservarArea implements OnInit {
 
   async reservar() {
     if (!this.perfil || !this.area) return;
-
+         if (this.reservaDoTipo()) {
+      this.toast.show(`Você já tem uma reserva em ${rotuloTipo(this.tipoSel())}.`);
+      return;
+    }
     if (!this.data) { this.toast.show('Selecione a data da reserva.'); return; }
     if (this.data < this.hoje) { this.toast.show('A data da reserva não pode ser anterior a hoje.'); return; }
     if (this.data > this.maxData) { this.toast.show('A reserva só pode ser feita com até 1 ano de antecedência.'); return; }

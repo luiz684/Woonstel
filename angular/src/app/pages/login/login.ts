@@ -4,6 +4,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { StoreService } from '../../services/store';
 import { ToastService } from '../../services/toast';
 import { formatCpf } from '../../utils/cpf';
+import { AdminService } from '../../services/admin';
+import { lerProtocolo, limparProtocolo } from '../../utils/pedido-sindico';
 
 @Component({
   selector: 'app-login',
@@ -16,6 +18,7 @@ export class Login implements OnInit {
   private router = inject(Router);
   private route = inject(ActivatedRoute);
   private toast = inject(ToastService);
+  private admin = inject(AdminService);
 
   cpf = '';
   tipo = '';
@@ -24,6 +27,14 @@ export class Login implements OnInit {
   tipoBloqueado = signal(false);
   entrando = signal(false);
   erro = signal({ cpf: false, tipo: false, senha: false });
+
+  private async verificarPedidoSindico() {
+    const protocolo = lerProtocolo();
+    if (!protocolo) return;
+    const s = await this.admin.consultarSolicitacao(protocolo);
+    if (!s || s.conta_criada) { limparProtocolo(); return; }
+    this.router.navigate(['/solicitar-acesso', 'acompanhar'], { replaceUrl: true });
+    }
 
   async ngOnInit() {
     const q = this.route.snapshot.queryParamMap;
@@ -37,7 +48,8 @@ export class Login implements OnInit {
     }
 
     const u = await this.store.getCurrentProfile();
-    if (u) this.irParaHome(u.tipo);
+    if (u) { limparProtocolo(); this.irParaHome(u.tipo); return; }
+    if (!q.get('livre')) await this.verificarPedidoSindico();
   }
 
   onCpf(e: Event) {
@@ -67,6 +79,7 @@ export class Login implements OnInit {
   }
 
   private irParaHome(tipo: string) {
+    if (tipo === 'admin') { this.router.navigate(['/admin']); return; }
     this.router.navigate([tipo === 'sindico' ? '/sindico/inicio' : '/morador/inicio']);
   }
 }

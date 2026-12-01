@@ -9,7 +9,9 @@
   @if (carregado()) {
     @if (info(); as i) {
             <div class="role-note">
-        @if (i.tipo === 'sindico') {
+                @if (i.tipo === 'admin') {
+          Olá, <strong>{{ i.nome }}</strong>! Você foi cadastrado como <strong>administrador</strong> do Woonstel. Crie uma senha só sua.
+        } @else if (i.tipo === 'sindico') {
           Olá, <strong>{{ i.nome }}</strong>! A equipe do Woonstel liberou seu acesso como <strong>síndico</strong>.
           Crie uma senha só sua. Depois você cadastra o seu condomínio.
         } @else {

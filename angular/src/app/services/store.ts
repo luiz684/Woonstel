@@ -107,6 +107,8 @@ export interface SolicitacaoDetalhe {
   motivo_recusa: string | null;
   foto_origem: 'camera' | 'galeria' | null;
   anexos: Anexo[] | null;
+  resolvida_em?: string | null;
+  recusada_em?: string | null;
 }
 
 export type Solicitacao = Pick<
@@ -122,6 +124,7 @@ export interface Area {
   disponivel: boolean;
   motivo_indisponibilidade: string | null;
   duracao_min: number | null;
+  tipo: string;
 }
 
 
@@ -131,6 +134,7 @@ export interface ReservaAtiva {
   data: string;
   horario_inicio: string;
   horario_fim: string;
+  area_tipo: string | null;
 }
 
 export interface ConviteMorador {
@@ -164,6 +168,24 @@ export interface Anexo {
   origem: 'camera' | 'galeria';
 }
 export type AnexoUrl = Anexo & { url: string | null };
+
+
+export interface Contagem { rotulo: string; valor: number; }
+export interface PontoSerie { data: string; recebidas: number; resolvidas: number; }
+export interface DashboardDados {
+  periodo: { dias: number | null; inicio: string; fim: string; granularidade: 'day' | 'week' | 'month' };
+  kpis: {
+    abertas: number; pendentes: number; recebidas: number; resolvidas: number; recusadas: number;
+    tempo_medio_horas: number | null; moradores: number; reservas: number;
+    reservas_proximas: number; canceladas: number; receita: number;
+  };
+  por_status: Contagem[];
+  por_categoria: Contagem[];
+  por_prioridade: Contagem[];
+  serie: PontoSerie[];
+  reservas_area: Contagem[];
+  reservas_semana: Contagem[];
+}
 
 
 @Injectable({ providedIn: 'root' })
@@ -392,13 +414,13 @@ export class StoreService {
     if (!condId) return [];
     const { data } = await this.supabase
       .from('areas')
-      .select('id, nome, capacidade, taxa, disponivel, motivo_indisponibilidade, duracao_min')
+      .select('id, nome, capacidade, taxa, disponivel, motivo_indisponibilidade, duracao_min, tipo')
       .eq('condominio_id', condId).order('nome');
     return (data as Area[]) ?? [];
   }
 
-    async criarArea(condId: string, a: {
-    nome: string; capacidade: string; taxa: number; duracao_min: number | null;
+      async criarArea(condId: string, a: {
+    nome: string; capacidade: string; taxa: number; duracao_min: number | null; tipo: string;
   }) {
     return this.supabase.from('areas').insert({ condominio_id: condId, ...a });
   }
@@ -464,8 +486,8 @@ export class StoreService {
     });
 
   }
-     async atualizarArea(id: string, a: {
-    nome: string; capacidade: string; taxa: number; duracao_min: number | null;
+       async atualizarArea(id: string, a: {
+    nome: string; capacidade: string; taxa: number; duracao_min: number | null; tipo: string;
   }) {
     return this.supabase.from('areas').update(a).eq('id', id).select('id');
   }
@@ -502,25 +524,16 @@ export class StoreService {
     }));
   }
 
-  async getReservaAtiva(moradorId: string): Promise<ReservaAtiva | null> {
-    const hoje = new Date();
-    const dataHoje = hoje.getFullYear() + '-' +
-      String(hoje.getMonth() + 1).padStart(2, '0') + '-' +
-      String(hoje.getDate()).padStart(2, '0');
-
+   async getReservasAtivas(moradorId: string): Promise<ReservaAtiva[]> {
+    const h = new Date();
+    const dataHoje = h.getFullYear() + '-' + String(h.getMonth() + 1).padStart(2, '0') + '-' + String(h.getDate()).padStart(2, '0');
     const { data } = await this.supabase
       .from('reservas')
-      .select('id, area_nome, data, horario_inicio, horario_fim')
-      .eq('morador_id', moradorId)
-      .eq('status', 'Confirmada')
-      .gte('data', dataHoje)
-      .order('data')
-      .order('horario_inicio');
-
+      .select('id, area_nome, area_tipo, data, horario_inicio, horario_fim')
+      .eq('morador_id', moradorId).eq('status', 'Confirmada').gte('data', dataHoje)
+      .order('data').order('horario_inicio');
     const agora = new Date();
-    const ativa = ((data as ReservaAtiva[]) ?? []).find(
-      r => new Date(`${r.data}T${r.horario_fim}`) > agora);
-    return ativa ?? null;
+    return ((data as ReservaAtiva[]) ?? []).filter(r => new Date(`${r.data}T${r.horario_fim}`) > agora);
   }
 
     async cancelarReserva(id: string, motivo: string) {
@@ -741,6 +754,42 @@ export class StoreService {
 
   async removerArquivosSolicitacao(paths: string[]) {
     if (paths.length > 0) await this.supabase.storage.from('solicitacoes').remove(paths);
+  }
+
+    async getDashboard(condId: string, dias: number): Promise<DashboardDados | null> {
+    const { data, error } = await this.supabase.rpc('dashboard_sindico', { p_cond: condId, p_dias: dias });
+    if (error) { console.error('Erro no dashboard:', error.message); return null; }
+    return data as DashboardDados;
+  }
+
+  async solicitacoesParaCsv(condId: string, desde: string | null): Promise<SolicitacaoDetalhe[]> {
+    const itens: SolicitacaoDetalhe[] = [];
+    for (let de = 0; ; de += 1000) {
+      let filtro = this.supabase.from('solicitacoes').select('*').eq('condominio_id', condId);
+      if (desde) filtro = filtro.gte('created_at', desde);
+      const { data } = await filtro.order('created_at', { ascending: false }).range(de, de + 999);
+      const lote = (data as SolicitacaoDetalhe[]) ?? [];
+      itens.push(...lote);
+      if (lote.length < 1000) break;
+    }
+    return itens;
+  }
+
+  async reservasParaCsv(condId: string, inicio: string, fim: string): Promise<ReservaSindico[]> {
+    const itens: ReservaSindico[] = [];
+    for (let de = 0; ; de += 1000) {
+      const { data } = await this.supabase
+        .from('reservas')
+        .select('id, area_nome, morador_nome, apto, data, periodo, valor, status, horario_inicio, horario_fim, cancelada_por_tipo, motivo_cancelamento')
+        .eq('condominio_id', condId)
+        .gte('data', inicio).lte('data', fim)
+        .order('data', { ascending: false })
+        .range(de, de + 999);
+      const lote = (data as ReservaSindico[]) ?? [];
+      itens.push(...lote);
+      if (lote.length < 1000) break;
+    }
+    return itens;
   }
 
 }

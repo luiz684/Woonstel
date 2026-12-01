@@ -1,0 +1,225 @@
+<div class="adm">
+  <aside class="adm-side">
+    <div class="adm-brand"><strong>Woonstel</strong><span>ADMIN</span></div>
+    <nav class="adm-nav">
+      @for (i of menu; track i.id) {
+        <a class="adm-link" [class.ativo]="secao() === i.id" [routerLink]="['/admin', i.id]">
+          <app-icone [nome]="i.icone" [tamanho]="18" />
+          <span>{{ i.rotulo }}</span>
+          @if (i.id === 'solicitacoes' && (dash()?.solicitacoes_pendentes ?? 0) > 0) {
+            <em class="adm-badge">{{ dash()?.solicitacoes_pendentes }}</em>
+          }
+        </a>
+      }
+    </nav>
+    <div class="adm-user">
+      <span>{{ perfil()?.nome }}</span>
+      <button type="button" class="adm-sair" (click)="sair()">
+        <app-icone nome="sair" [tamanho]="16" /> Sair
+      </button>
+    </div>
+  </aside>
+
+  <main class="adm-main">
+    @if (!carregado()) {
+      <p class="adm-muted">Carregando...</p>
+    } @else {
+      @switch (secao()) {
+
+        @case ('dashboard') {
+          <h1>Dashboard</h1>
+          @if (dash(); as d) {
+            <div class="adm-kpis">
+              <div class="adm-kpi destaque"><div class="n">{{ d.solicitacoes_pendentes }}</div><div class="l">Síndicos aguardando aprovação</div></div>
+              <div class="adm-kpi"><div class="n">{{ d.condominios }}</div><div class="l">Condomínios</div></div>
+              <div class="adm-kpi"><div class="n">{{ d.sindicos }}</div><div class="l">Síndicos ativos</div></div>
+              <div class="adm-kpi"><div class="n">{{ d.moradores }}</div><div class="l">Moradores ativos</div></div>
+              <div class="adm-kpi"><div class="n">{{ d.unidades }}</div><div class="l">Unidades (capacidade total)</div></div>
+              <div class="adm-kpi"><div class="n">{{ d.solicitacoes_abertas }}</div><div class="l">Manutenções abertas</div></div>
+              <div class="adm-kpi"><div class="n">{{ d.reservas_futuras }}</div><div class="l">Reservas futuras</div></div>
+              <div class="adm-kpi"><div class="n">{{ d.sindicos_bloqueados }}</div><div class="l">Síndicos bloqueados</div></div>
+            </div>
+          } @else {
+            <p class="adm-muted">Não foi possível carregar os indicadores.</p>
+          }
+
+          <h2>Ocupação por condomínio</h2>
+          <div class="adm-tabela">
+            <table>
+              <thead><tr><th>Condomínio</th><th>Moradores</th><th>Unidades</th><th>Ocupação</th></tr></thead>
+              <tbody>
+                @for (c of condos(); track c.id) {
+                  <tr>
+                    <td>{{ c.nome }}</td>
+                    <td>{{ c.moradores }}</td>
+                    <td>{{ c.unidades ?? '—' }}</td>
+                    <td><div class="adm-barra"><i [style.width.%]="pct(c)"></i></div> <small>{{ pct(c) }}%</small></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="adm-muted">Nenhum condomínio cadastrado.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+
+          <h2>Pedidos de síndico aguardando análise</h2>
+          <div class="adm-tabela">
+            <table>
+              <thead><tr><th>Nome</th><th>Condomínio</th><th>Enviado em</th><th></th></tr></thead>
+              <tbody>
+                @for (s of recentes(); track s.id) {
+                  <tr>
+                    <td>{{ s.nome }}</td><td>{{ s.condominio_nome }}</td><td>{{ dataHora(s.created_at) }}</td>
+                    <td><a class="adm-btn" [routerLink]="['/admin', 'solicitacoes']" (click)="abrir(s)">Analisar</a></td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="4" class="adm-muted">Nenhum pedido pendente.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @case ('solicitacoes') {
+          <h1>Solicitações de síndico</h1>
+          <div class="adm-chips">
+            @for (f of filtros; track f) {
+              <button type="button" class="adm-chip" [class.ativo]="filtro() === f" (click)="filtro.set(f)">{{ f }}</button>
+            }
+          </div>
+
+          <div class="adm-split">
+            <div class="adm-lista">
+              @for (s of lista(); track s.id) {
+                <button type="button" class="adm-item" [class.ativo]="selecionada()?.id === s.id" (click)="abrir(s)">
+                  <strong>{{ s.nome }}</strong>
+                  <span>{{ s.condominio_nome }}</span>
+                  <small>{{ dataHora(s.created_at) }}</small>
+                  <em class="adm-status {{ s.status }}">{{ s.status }}</em>
+                </button>
+              } @empty {
+                <p class="adm-muted">Nenhuma solicitação neste filtro.</p>
+              }
+            </div>
+
+            <div class="adm-detalhe">
+              @if (selecionada(); as s) {
+                <h2 style="margin-top:0;">{{ s.nome }} <em class="adm-status {{ s.status }}">{{ s.status }}</em></h2>
+                <dl class="adm-dl">
+                  <dt>CPF</dt><dd>{{ s.cpf }}</dd>
+                  <dt>E-mail</dt><dd>{{ s.email }}</dd>
+                  <dt>Telefone</dt><dd>{{ s.telefone || '—' }}</dd>
+                  <dt>Condomínio</dt><dd>{{ s.condominio_nome }}</dd>
+                  <dt>Endereço</dt><dd>{{ s.endereco || '—' }}</dd>
+                  <dt>Enviado em</dt><dd>{{ dataHora(s.created_at) }}</dd>
+                  @if (s.motivo_recusa) { <dt>Motivo da recusa</dt><dd>{{ s.motivo_recusa }}</dd> }
+                </dl>
+
+                <h3>Documentos</h3>
+                <div class="adm-docs">
+                  <div>
+                    <p>Identidade</p>
+                    @if (docs().identidade; as u) {
+                      @if (ehPdf(s.doc_identidade)) { <a class="adm-btn" [href]="u" target="_blank" rel="noopener">Abrir PDF</a> }
+                      @else { <a [href]="u" target="_blank" rel="noopener"><img [src]="u" alt="Documento de identidade"></a> }
+                    } @else { <span class="adm-muted">Carregando...</span> }
+                  </div>
+                  <div>
+                    <p>Comprovante de síndico</p>
+                    @if (docs().comprovante; as u) {
+                      @if (ehPdf(s.doc_comprovante)) { <a class="adm-btn" [href]="u" target="_blank" rel="noopener">Abrir PDF</a> }
+                      @else { <a [href]="u" target="_blank" rel="noopener"><img [src]="u" alt="Comprovante de síndico"></a> }
+                    } @else { <span class="adm-muted">Carregando...</span> }
+                  </div>
+                </div>
+
+                @if (link()) {
+                  <div class="adm-aviso">
+                    <strong>Link para o síndico criar a senha (vale por 7 dias)</strong>
+                    <input type="text" readonly [value]="link()" (focus)="$any($event.target).select()">
+                    <div class="adm-acoes">
+                      <button type="button" class="adm-btn" (click)="copiar()">Copiar link</button>
+                      <button type="button" class="adm-btn" (click)="whatsapp(s)">Enviar por WhatsApp</button>
+                    </div>
+                    <small>O síndico também vê o botão para criar a senha na tela de acompanhamento.</small>
+                  </div>
+                }
+
+                @if (acao() === 'recusar') {
+                  <div class="adm-claro">
+                    <app-cancelar-reserva [motivos]="motivos" [salvando]="salvando()"
+                                          titulo="Por que está recusando este pedido?"
+                                          rotuloConfirmar="Confirmar recusa"
+                                          (confirmar)="recusar($event)" (voltar)="acao.set(null)" />
+                  </div>
+                } @else {
+                  <div class="adm-acoes">
+                    @if (s.status === 'Pendente') {
+                      <button type="button" class="adm-btn ok" [disabled]="salvando()" (click)="aprovar()" data-ic="check">Aprovar</button>
+                      <button type="button" class="adm-btn perigo" (click)="acao.set('recusar')" data-ic="fechar">Recusar</button>
+                    }
+                    @if (s.status === 'Aprovada' && !link()) {
+                      <button type="button" class="adm-btn" [disabled]="salvando()" (click)="aprovar()">Gerar novo link</button>
+                    }
+                  </div>
+                }
+              } @else {
+                <p class="adm-muted">Selecione uma solicitação para analisar os documentos.</p>
+              }
+            </div>
+          </div>
+        }
+
+        @case ('condominios') {
+          <h1>Condomínios</h1>
+          <div class="adm-tabela">
+            <table>
+              <thead><tr><th>Condomínio</th><th>Síndico</th><th>Unid.</th><th>Blocos</th><th>Moradores</th><th>Manut. abertas</th><th>Reservas futuras</th><th>Cadastro</th></tr></thead>
+              <tbody>
+                @for (c of condos(); track c.id) {
+                  <tr>
+                    <td>{{ c.nome }}<br><small class="adm-muted">{{ c.endereco }}</small></td>
+                    <td>{{ c.sindico_nome || '—' }}@if (c.sindico_ativo === false) { <em class="adm-status Recusada">bloqueado</em> }</td>
+                    <td>{{ c.unidades ?? '—' }}</td><td>{{ c.blocos ?? '—' }}</td>
+                    <td>{{ c.moradores }}</td><td>{{ c.solicitacoes_abertas }}</td><td>{{ c.reservas_futuras }}</td>
+                    <td>{{ data(c.created_at) }}</td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="8" class="adm-muted">Nenhum condomínio cadastrado.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+
+        @case ('sindicos') {
+          <h1>Síndicos</h1>
+          <div class="adm-tabela">
+            <table>
+              <thead><tr><th>Nome</th><th>CPF</th><th>E-mail</th><th>Condomínio</th><th>Acesso</th><th></th></tr></thead>
+              <tbody>
+                @for (s of sindicos(); track s.id) {
+                  <tr>
+                    <td>{{ s.nome }}</td><td>{{ s.cpf_mascarado }}</td><td>{{ s.email }}</td>
+                    <td>{{ s.condominio || '—' }}</td>
+                    <td><em class="adm-status {{ s.ativo ? 'Aprovada' : 'Recusada' }}">{{ s.ativo ? 'Ativo' : 'Bloqueado' }}</em></td>
+                    <td>
+                      @if (confirmandoId() === s.id) {
+                        <button type="button" class="adm-btn perigo" (click)="alternarAcesso(s)">Confirmar</button>
+                        <button type="button" class="adm-btn" (click)="confirmandoId.set(null)">Voltar</button>
+                      } @else {
+                        <button type="button" class="adm-btn" (click)="confirmandoId.set(s.id)">{{ s.ativo ? 'Bloquear' : 'Liberar' }}</button>
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr><td colspan="6" class="adm-muted">Nenhum síndico cadastrado.</td></tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    }
+  </main>
+</div>

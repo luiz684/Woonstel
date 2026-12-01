@@ -4,6 +4,7 @@ import { Aviso, CondominioCompleto, Profile, StoreService } from '../../services
 import { formatDateBR, initials, primeiroNome, solicitacaoAberta } from '../../utils/format';
 import { BottomNavMorador } from '../../components/bottom-nav-morador/bottom-nav-morador';
 import { Avatar } from '../../components/avatar/avatar';
+import { NotificacoesService } from '../../services/notificacoes';
 
 interface Card { rota: string; rotulo: string; icone: string; }
 
@@ -16,6 +17,7 @@ interface Card { rota: string; rotulo: string; icone: string; }
 export class MoradorInicio implements OnInit {
   private store = inject(StoreService);
   private router = inject(Router);
+  notif = inject(NotificacoesService);
 
   perfil = signal<Profile | null>(null);
   cond = signal<CondominioCompleto | null>(null);
@@ -43,6 +45,7 @@ export class MoradorInicio implements OnInit {
     const p = await this.store.requireProfile('condomino');
     if (!p) { this.router.navigate(['/']); return; }
     this.perfil.set(p);
+    void this.notif.iniciar(p.id);
 
     const [cond, sols, avisos, naoLidos] = await Promise.all([
       this.store.getCondominio(p.condominio_id),

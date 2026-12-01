@@ -1,0 +1,11 @@
+@for (d of dados(); track d.rotulo) {
+  <div class="bar-row">
+    <span class="bar-label">{{ d.rotulo }}</span>
+    <div class="bar-track">
+      <div class="bar-fill" [style.width.%]="(d.valor / max()) * 100" [style.background]="fundo(d)"></div>
+    </div>
+    <span class="bar-val">{{ d.valor }}</span>
+  </div>
+} @empty {
+  <p class="meta">Sem dados no período.</p>
+}

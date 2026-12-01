@@ -1,0 +1,21 @@
+<div class="rosca">
+  <svg viewBox="0 0 100 100" role="img" [attr.aria-label]="'Distribuição das solicitações. ' + resumo()">
+    <circle cx="50" cy="50" r="40" fill="none" stroke-width="14" class="trilho" />
+    @for (f of fatias(); track f.rotulo) {
+      <circle cx="50" cy="50" r="40" fill="none" stroke-width="14"
+              [attr.stroke]="f.cor" [attr.stroke-dasharray]="f.dash" [attr.stroke-dashoffset]="f.offset"
+              transform="rotate(-90 50 50)" />
+    }
+    <text x="50" y="50" text-anchor="middle" class="total">{{ total() }}</text>
+  </svg>
+
+  <ul class="legenda">
+    @for (i of itens(); track i.rotulo) {
+      <li>
+        <span class="ponto" [style.background]="i.cor"></span>
+        <span>{{ i.rotulo }}</span>
+        <span class="val">{{ i.valor }} <span class="pct">({{ i.pct }}%)</span></span>
+      </li>
+    }
+  </ul>
+</div>

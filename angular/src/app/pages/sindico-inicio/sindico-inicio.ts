@@ -4,6 +4,7 @@ import { CondominioCompleto, Profile, SolicitacaoDetalhe, StoreService } from '.
 import { BADGE_PRIO, BADGE_STATUS, initials, primeiroNome, solicitacaoAberta } from '../../utils/format';
 import { BottomNavSindico } from '../../components/bottom-nav-sindico/bottom-nav-sindico';
 import { Avatar } from '../../components/avatar/avatar';
+import { NotificacoesService } from '../../services/notificacoes';
 
 interface Card {
   rota: string;
@@ -21,6 +22,7 @@ interface Card {
 export class SindicoInicio implements OnInit {
   private store = inject(StoreService);
   private router = inject(Router);
+  notif = inject(NotificacoesService);
 
   perfil = signal<Profile | null>(null);
   cond = signal<CondominioCompleto | null>(null);
@@ -52,13 +54,19 @@ export class SindicoInicio implements OnInit {
     const ctx = await this.store.requireSindico();
     if (!ctx) { this.router.navigate(['/']); return; }
     this.perfil.set(ctx.perfil);
+    void this.notif.iniciar(ctx.perfil.id);
     this.cond.set(ctx.cond);
+
+        if (ctx.cond && (!ctx.cond.unidades || !ctx.cond.blocos)) {
+      this.router.navigate(['/sindico/cadastrar-condominio'], { queryParams: { onboarding: 1 } });
+      return;
+    }
 
     if (ctx.cond) {
       const sols = await this.store.getSolicitacoesDoCondominio(ctx.cond.id);
       this.pendentes.set(sols.filter(s => s.status === 'Pendente').length);
 
-      // Só as abertas: prioridade mais alta primeiro; na mesma prioridade, as mais antigas
+      
       const peso: Record<string, number> = { Alta: 0, 'Média': 1, Baixa: 2 };
       const abertas = sols
        .filter(s => solicitacaoAberta(s.status))

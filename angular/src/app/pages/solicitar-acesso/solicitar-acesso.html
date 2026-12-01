@@ -1,0 +1,161 @@
+<div class="screen no-nav">
+  <div class="topbar">
+    <a class="back-btn" routerLink="/" [queryParams]="{ livre: 1 }" aria-label="Voltar ao login">
+      <app-icone nome="seta-esq" [tamanho]="17" />
+    </a>
+    <h1>Acesso de síndico</h1>
+  </div>
+
+  @if (acompanhando()) {
+
+    @if (carregado()) {
+      @if (status(); as s) {
+        @switch (s.status) {
+          @case ('Pendente') {
+            <div class="banner banner-amber">
+              <div>
+                <strong>Em análise</strong>
+                <span>Olá, {{ s.nome }}! A equipe do Woonstel está conferindo seus documentos. Esta página se atualiza sozinha quando houver resposta.</span>
+              </div>
+            </div>
+          }
+          @case ('Aprovada') {
+            @if (s.conta_criada) {
+              <div class="banner banner-amber">
+                <div><strong>Acesso liberado!</strong><span>Seu pedido foi aprovado e sua senha já foi criada. Entre com seu CPF.</span></div>
+              </div>
+              <a class="btn btn-primary" routerLink="/" [queryParams]="{ livre: 1 }" style="display:flex;" (click)="irParaLogin()">Ir para o login</a>
+            } @else if (s.token) {
+              <div class="banner banner-amber">
+                <div><strong>Pedido aprovado!</strong><span>Parabéns, {{ s.nome }}. Crie sua senha para entrar como síndico.</span></div>
+              </div>
+              <a class="btn btn-primary" [routerLink]="['/convite', s.token]" style="display:flex;">Criar minha senha</a>
+            } @else {
+              <div class="banner banner-amber">
+                <div><strong>Pedido aprovado</strong><span>O link para criar a senha expirou. Fale com a nossa equipe para receber um novo.</span></div>
+              </div>
+              <a class="btn btn-ghost" style="display:flex;" [href]="'mailto:' + contato + '?subject=' + encodeURIComponent('Novo link de acesso - ' + s.nome)" data-ic="chat">{{ contato }}</a>
+            }
+          }
+          @case ('Recusada') {
+            <div class="banner banner-amber">
+              <div><strong>Pedido recusado</strong><span>Motivo: {{ s.motivo_recusa }}</span></div>
+            </div>
+            <div class="detail-card">
+              <p class="meta">Se acredita que houve um engano, ou quer enviar outros documentos, fale com a nossa equipe:</p>
+              <a class="btn btn-ghost" style="display:flex;margin-top:10px;" [href]="'mailto:' + contato + '?subject=' + encodeURIComponent('Pedido de síndico recusado - ' + s.nome)" data-ic="chat">{{ contato }}</a>
+            </div>
+            <button type="button" class="btn btn-primary" (click)="novoPedido()">Enviar um novo pedido</button>
+          }
+        }
+        <p class="meta" style="margin-top:18px;text-align:center;">
+          <a routerLink="/" [queryParams]="{ livre: 1 }" style="text-decoration:underline;">Já tenho conta e quero entrar</a>
+        </p>
+      } @else {
+        <div class="empty-state">
+          <h3>Pedido não encontrado</h3>
+          <button type="button" class="btn btn-ghost btn-sm" style="width:auto;margin-top:12px;" (click)="novoPedido()">Enviar um novo pedido</button>
+        </div>
+      }
+    }
+
+  } @else {
+
+    <div class="role-note">
+      Para ser síndico no Woonstel, envie seus dados e os documentos abaixo. Todos os campos são obrigatórios. A equipe confere e, se aprovar, você cria sua senha e já entra com o condomínio cadastrado. A senha nunca passa por este formulário.
+    </div>
+
+    <form (ngSubmit)="enviar()">
+      <div class="field" [class.error]="erros()['nome']">
+        <label for="nome">Nome completo</label>
+        <div class="input-wrap" data-icone="usuario">
+          <input type="text" id="nome" name="nome" [(ngModel)]="nome" autocomplete="name" (input)="limpar('nome')">
+        </div>
+        <div class="field-error-msg">{{ erros()['nome'] }}</div>
+      </div>
+
+      <div class="field" [class.error]="erros()['cpf']">
+        <label for="cpf">CPF</label>
+        <div class="input-wrap" data-icone="cpf">
+          <input type="text" id="cpf" name="cpf" maxlength="14" placeholder="000.000.000-00" [value]="cpf" (input)="onCpf($event)">
+        </div>
+        <div class="field-error-msg">{{ erros()['cpf'] }}</div>
+      </div>
+
+      <div class="field" [class.error]="erros()['email']">
+        <label for="email">E-mail</label>
+        <div class="input-wrap" data-icone="email">
+          <input type="email" id="email" name="email" [(ngModel)]="email" autocomplete="email"
+                 (input)="limpar('email')" (blur)="conferirEmail()">
+        </div>
+        <div class="field-error-msg">{{ erros()['email'] }}</div>
+      </div>
+
+      <div class="field" [class.error]="erros()['telefone']">
+        <label for="telefone">Telefone</label>
+        <div class="input-wrap" data-icone="telefone">
+          <input type="text" id="telefone" name="telefone" inputmode="tel" maxlength="15" placeholder="(11) 91234-5678"
+                 [value]="telefone" (input)="onTelefone($event)">
+        </div>
+        <div class="field-error-msg">{{ erros()['telefone'] }}</div>
+      </div>
+
+      <div class="field" [class.error]="erros()['condominio']">
+        <label for="condominio">Nome do condomínio</label>
+        <div class="input-wrap" data-icone="predio">
+          <input type="text" id="condominio" name="condominio" [(ngModel)]="condominio" (input)="limpar('condominio')">
+        </div>
+        <div class="field-error-msg">{{ erros()['condominio'] }}</div>
+      </div>
+
+      <div class="field" [class.error]="erros()['endereco']">
+        <label for="endereco">Endereço do condomínio</label>
+        <div class="input-wrap" data-icone="pin">
+          <input type="text" id="endereco" name="endereco" [(ngModel)]="endereco" placeholder="Rua, número, bairro, cidade" (input)="limpar('endereco')">
+        </div>
+        <div class="field-error-msg">{{ erros()['endereco'] }}</div>
+      </div>
+
+      <div class="field" [class.error]="erros()['identidade']">
+        <label>Documento de identidade (RG ou CNH)</label>
+        @if (identidade(); as f) {
+          <div class="detail-card" style="display:flex;align-items:center;gap:10px;margin:0;">
+            <app-icone nome="check" [tamanho]="18" />
+            <span style="flex:1;font-size:13px;word-break:break-all;">{{ f.name }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" style="width:auto;" (click)="remover('identidade')" data-ic="lixeira">Remover</button>
+          </div>
+        } @else {
+          <button type="button" class="btn btn-ghost" (click)="arqId.click()" data-ic="mais">Anexar documento</button>
+        }
+        <input #arqId type="file" accept="image/*,application/pdf" style="display:none;" (change)="escolher($event, 'identidade')">
+        <div class="field-error-msg">{{ erros()['identidade'] }}</div>
+      </div>
+
+      <div class="field" [class.error]="erros()['comprovante']">
+        <label>Comprovante de que é síndico (ata de eleição ou declaração)</label>
+        @if (comprovante(); as f) {
+          <div class="detail-card" style="display:flex;align-items:center;gap:10px;margin:0;">
+            <app-icone nome="check" [tamanho]="18" />
+            <span style="flex:1;font-size:13px;word-break:break-all;">{{ f.name }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" style="width:auto;" (click)="remover('comprovante')" data-ic="lixeira">Remover</button>
+          </div>
+        } @else {
+          <button type="button" class="btn btn-ghost" (click)="arqComp.click()" data-ic="mais">Anexar comprovante</button>
+        }
+        <input #arqComp type="file" accept="image/*,application/pdf" style="display:none;" (change)="escolher($event, 'comprovante')">
+        <div class="field-error-msg">{{ erros()['comprovante'] }}</div>
+        <p class="meta" style="margin-top:6px;">JPG, PNG, WEBP ou PDF, até 5 MB cada.</p>
+      </div>
+
+      <label class="check-row">
+        <input type="checkbox" name="aceite" [(ngModel)]="aceite" (change)="limpar('aceite')">
+        Concordo que meus dados e documentos sejam usados só para validar meu cadastro de síndico.
+      </label>
+      @if (erros()['aceite']) {
+        <p class="meta erro-aceite" style="color:#EF4444;margin:-6px 0 12px;">{{ erros()['aceite'] }}</p>
+      }
+
+      <button type="submit" class="btn btn-primary" [disabled]="enviando()">{{ enviando() ? 'Enviando...' : 'Enviar pedido' }}</button>
+    </form>
+  }
+</div>

@@ -1,0 +1,19 @@
+<svg [attr.viewBox]="'0 0 ' + W + ' ' + H" role="img" [attr.aria-label]="resumo()">
+  @for (g of grades(); track g.v) {
+    <line [attr.x1]="ML" [attr.x2]="W - MR" [attr.y1]="g.y" [attr.y2]="g.y" class="grade" />
+    <text [attr.x]="ML - 5" [attr.y]="g.y" class="eixo" text-anchor="end">{{ g.v }}</text>
+  }
+  <path [attr.d]="recebidas()" class="linha rec" fill="none" />
+  <path [attr.d]="resolvidas()" class="linha res" fill="none" />
+  @for (m of marcas(); track $index) {
+    <circle [attr.cx]="m.x" [attr.cy]="m.yr" r="2.6" class="ponto rec" />
+    <circle [attr.cx]="m.x" [attr.cy]="m.yv" r="2.6" class="ponto res" />
+  }
+  @for (r of rotulos(); track $index) {
+    <text [attr.x]="r.x" [attr.y]="H - 8" class="eixo" text-anchor="middle">{{ r.t }}</text>
+  }
+</svg>
+<div class="legenda">
+  <span><i class="rec"></i>Recebidas</span>
+  <span><i class="res"></i>Resolvidas</span>
+</div>

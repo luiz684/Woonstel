@@ -1444,3 +1444,19 @@ a.req-card, .quick-card, .lista-item, .btn, .chip, .nav-item, .sheet-item, .anex
   .perfil-wp .wp-switch,
   .perfil-wp .wp-switch::after { transition: none; }
 }
+
+.so-impressao { display: none; }
+@media print {
+  :root, :root.tema-escuro, :root.contraste-alto {
+    --bg: #fff; --card: #fff; --text: #111827; --text-muted: #4B5563; --text-faint: #6B7280;
+    --border: #D1D5DB; --gray-bg: #F3F4F6; color-scheme: light;
+  }
+  html[data-fonte] .screen { zoom: 1 !important; }
+  body { background: #fff !important; }
+  .app-frame { max-width: none !important; box-shadow: none !important; border: none !important; border-radius: 0 !important; min-height: 0 !important; }
+  .screen { padding: 0 !important; }
+  .nao-imprimir, .bottom-nav, .sheet, .sheet-fundo, .toast, [vw] { display: none !important; }
+  .so-impressao { display: block; margin-bottom: 16px; }
+  .detail-card, .stat-card { break-inside: avoid; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

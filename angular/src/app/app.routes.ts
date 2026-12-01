@@ -20,6 +20,10 @@ import { MoradorAvisos } from './pages/morador-avisos/morador-avisos';
 import { MoradorNotificacoes } from './pages/morador-notificacoes/morador-notificacoes';
 import { Convite } from './pages/convite/convite';
 import { Perfil } from './pages/perfil/perfil';
+import { AdminLogin } from './pages/admin-login/admin-login';
+import { SolicitarAcesso } from './pages/solicitar-acesso/solicitar-acesso';
+import { Admin } from './pages/admin/admin';
+import { SindicoNotificacoes } from './pages/sindico-notificacoes/sindico-notificacoes';
 
 
 
@@ -53,5 +57,13 @@ export const routes: Routes = [
   { path: 'morador/perfil/:secao', component: Perfil, data: { tipo: 'condomino' } },
   { path: 'sindico/perfil', component: Perfil, data: { tipo: 'sindico' } },
   { path: 'sindico/perfil/:secao', component: Perfil, data: { tipo: 'sindico' } },
+  { path: 'admin/entrar', component: AdminLogin },
+  { path: 'solicitar-acesso', component: SolicitarAcesso },
+  { path: 'solicitar-acesso/:protocolo', component: SolicitarAcesso },
+  { path: 'admin/entrar', component: AdminLogin },
+  { path: 'admin', pathMatch: 'full', redirectTo: 'admin/dashboard' },
+  { path: 'admin/:secao', component: Admin },
+  { path: 'sindico/notificacoes', component: SindicoNotificacoes },
+
   { path: '**', redirectTo: '' },
 ];

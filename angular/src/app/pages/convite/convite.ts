@@ -65,6 +65,7 @@ export class Convite implements OnInit {
     }
 
     await this.store.signOut();
-    this.router.navigate(['/'], { queryParams: { tipo: i.tipo, novo: 1 } });
+    if (i.tipo === 'admin') this.router.navigate(['/admin/entrar']);
+    else this.router.navigate(['/'], { queryParams: { tipo: i.tipo, novo: 1 } });
   }
 }
